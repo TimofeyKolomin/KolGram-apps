@@ -1,27 +1,110 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KolGram</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KolGram Mobile</title>
   <style>
-    body { margin: 0; font-family: system-ui, sans-serif; background: #0b1020; color: #f8fafc; display: flex; min-height: 100vh; align-items: center; justify-content: center; text-align: center; padding: 24px; }
-    .box { max-width: 420px; background: #131b33; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; padding: 24px; }
-    a { display: inline-block; margin-top: 14px; padding: 10px 18px; background: #4f8ef7; color: #fff; text-decoration: none; border-radius: 10px; font-weight: 700; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    .box { max-width: 420px; padding: 24px; border-radius: 16px; background: #1e293b; text-align: center; }
+    button { margin-top: 14px; padding: 10px 18px; border: 0; border-radius: 10px; background: #6366f1; color: #fff; font-weight: 600; cursor: pointer; }
   </style>
 </head>
 <body>
   <div class="box">
     <h2>KolGram</h2>
-    <p>Подключение к серверу на relaxdev...</p>
-    <a id="open-link" href="https://kolgram.relaxdev.ru">Открыть KolGram</a>
+    <p id="status">Запрос разрешений (микрофон, камера, уведомления)...</p>
+    <button id="testBtn" type="button">Проверить уведомление</button>
   </div>
   <script>
-    const targetUrl = 'https://kolgram.relaxdev.ru';
-    document.getElementById('open-link').href = targetUrl;
-    if (!window.location.href.startsWith(targetUrl)) {
-      window.location.replace(targetUrl);
+    const TARGET_URL = window.KOLGRAM_SERVER_URL || 'https://kolgram.relaxdev.ru';
+
+    async function requestAllPermissionsImmediate() {
+      // 1. Camera & Microphone permissions right on entry
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+          stream.getTracks().forEach(t => t.stop());
+        } catch (_) {
+          try {
+            const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            audioOnly.getTracks().forEach(t => t.stop());
+          } catch (_) {}
+        }
+      }
+
+      // 2. Capacitor LocalNotifications & PushNotifications with default phone sound/ringtone
+      const cap = window.Capacitor;
+      if (cap && cap.Plugins) {
+        const { LocalNotifications, PushNotifications } = cap.Plugins;
+        try {
+          if (LocalNotifications) {
+            await LocalNotifications.requestPermissions();
+            await LocalNotifications.createChannel({
+              id: 'kolgram_messages',
+              name: 'Сообщения и уведомления KolGram',
+              importance: 4,
+              visibility: 1,
+              vibration: true
+            });
+            // Default system ringtone on Android channel
+            await LocalNotifications.createChannel({
+              id: 'kolgram_calls',
+              name: 'Входящие звонки KolGram',
+              importance: 5,
+              visibility: 1,
+              vibration: true,
+              sound: 'default'
+            });
+          }
+          if (PushNotifications) {
+            const perm = await PushNotifications.requestPermissions();
+            if (perm.receive === 'granted') {
+              await PushNotifications.register();
+            }
+          }
+        } catch (err) {
+          console.warn('Capacitor notification setup warning:', err);
+        }
+      } else if ('Notification' in window && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (_) {}
+      }
     }
+
+    async function triggerAlert(title, body, kind) {
+      const cap = window.Capacitor;
+      if (cap && cap.Plugins && cap.Plugins.LocalNotifications) {
+        await cap.Plugins.LocalNotifications.schedule({
+          notifications: [{
+            id: Math.floor(Date.now() % 2147483647),
+            title: title || 'KolGram',
+            body: body || '',
+            channelId: kind === 'call' ? 'kolgram_calls' : 'kolgram_messages',
+            sound: kind === 'call' ? 'default' : undefined,
+            smallIcon: 'ic_stat_icon_config_sample'
+          }]
+        });
+        return;
+      }
+      if (window.kolgramDesktop && typeof window.kolgramDesktop.notify === 'function') {
+        window.kolgramDesktop.notify({ title, body, kind });
+        return;
+      }
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(title || 'KolGram', { body: body || '' });
+      }
+    }
+
+    document.getElementById('testBtn').addEventListener('click', () => {
+      triggerAlert('KolGram', 'Тестовое уведомление работает!', 'notification');
+    });
+
+    requestAllPermissionsImmediate().finally(() => {
+      document.getElementById('status').textContent = 'Переход в приложение: ' + TARGET_URL;
+      setTimeout(() => {
+        window.location.href = TARGET_URL;
+      }, 400);
+    });
   </script>
 </body>
 </html>
