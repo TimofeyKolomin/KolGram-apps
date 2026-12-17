@@ -5,9 +5,20 @@ const config: CapacitorConfig = {
   appName: 'KolGram',
   webDir: 'www',
   server: {
-    // Замените на ваш реальный домен на relaxdev
     url: 'https://kolgram.relaxdev.ru',
     cleartext: false
+  },
+  plugins: {
+    LocalNotifications: {
+      smallIcon: 'ic_stat_icon_config_sample',
+      iconColor: '#4f8ef7',
+      sound: 'default'
+    }
+  },
+  android: {
+    allowMixedContent: true,
+    captureInput: true,
+    webContentsDebuggingEnabled: true
   }
 };
 
