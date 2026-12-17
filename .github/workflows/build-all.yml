@@ -63,7 +63,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Setup Android SDK
+      - name: Setup Android SDK & Gradle
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
@@ -73,12 +73,16 @@ jobs:
       - name: Sync Capacitor Android
         working-directory: mobile/capacitor
         run: npx cap sync android
-      - name: Make gradlew executable
-        working-directory: mobile/capacitor/android
-        run: chmod +x gradlew
       - name: Build Android APK
         working-directory: mobile/capacitor/android
-        run: ./gradlew assembleDebug
+        shell: bash
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
