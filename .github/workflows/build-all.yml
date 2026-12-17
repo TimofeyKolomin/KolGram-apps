@@ -70,9 +70,22 @@ jobs:
       - name: Install Capacitor dependencies
         working-directory: mobile/capacitor
         run: npm install
-      - name: Sync Capacitor Android
+      - name: Ensure Android project has Gradle files
         working-directory: mobile/capacitor
-        run: npx cap sync android
+        shell: bash
+        run: |
+          if [ ! -f "android/settings.gradle" ] && [ ! -f "android/settings.gradle.kts" ]; then
+            if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+              cp android/app/src/main/AndroidManifest.xml /tmp/KolGramManifest.xml.bak
+            fi
+            rm -rf android
+            npx cap add android
+            if [ -f "/tmp/KolGramManifest.xml.bak" ]; then
+              mkdir -p android/app/src/main
+              cp /tmp/KolGramManifest.xml.bak android/app/src/main/AndroidManifest.xml
+            fi
+          fi
+          npx cap sync android
       - name: Build Android APK
         working-directory: mobile/capacitor/android
         shell: bash
